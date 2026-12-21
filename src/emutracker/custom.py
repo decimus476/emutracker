@@ -3,6 +3,7 @@
 """Your own entries: custom_emulators.json, custom_launchers.json, custom_tools.json."""
 import json
 import re
+import shutil
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -61,12 +62,17 @@ def table_for(kind):
 def load_custom(root, kind):
     """Merge one kind's custom file (custom_emulators.json...) into its table. Entries that
     can't be used are skipped. Returns the custom entries {key: cfg}."""
+    path = Path(root) / CUSTOM_FILES[kind]
     try:
-        data = json.loads((Path(root) / CUSTOM_FILES[kind]).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        data = _read_custom(path)
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as e:
+        print(f"!! couldn't read {path}: {e}. Your own {CUSTOM_WHAT[kind]} entries aren't shown until "
+              f"that's put right.")
         return {}
     good = {}
-    for key, cfg in (data or {}).items():
+    for key, cfg in data.items():
         if not _usable(cfg):
             continue
         cfg = dict(cfg, custom=True)
@@ -79,6 +85,23 @@ def load_custom(root, kind):
         good[key] = cfg
         table_for(kind)[key] = cfg
     return good
+
+
+def _read_custom(path):
+    """A custom file's entries. OSError if it can't be read, ValueError if it's damaged."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("it isn't a list of entries by name")
+    return data
+
+
+def _keep_damaged(path):
+    """Copy a damaged custom file to <name>.damaged (.damaged2...), before it's written anew."""
+    n = 1
+    while (copy := path.with_name(f"{path.name}.damaged{n if n > 1 else ''}")).exists():
+        n += 1
+    shutil.copy2(path, copy)
+    print(f"!! {path} is damaged: kept a copy as {copy.name}")
 
 
 def _usable(cfg):
@@ -308,19 +331,22 @@ _CUSTOM_ADDED = {"custom", "kind", "nightly_dir", "nightly_label"}
 def save_custom(root, kind, custom):
     """Write one kind's custom file (what load_custom added is not saved). Entries in the file
     that this version can't use (e.g. a kind of source added by a newer version) are kept as
-    they are: saving here must never delete them."""
+    they are: saving here must never delete them. A damaged file is copied first; one that
+    can't be read for now raises OSError and stays as it is."""
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
     path = root / CUSTOM_FILES[kind]
     clean = {k: {kk: vv for kk, vv in v.items() if kk not in _CUSTOM_ADDED} for k, v in custom.items()}
     try:
-        on_disk = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        on_disk = _read_custom(path)
+    except FileNotFoundError:
         on_disk = {}
-    if isinstance(on_disk, dict):
-        for k, v in on_disk.items():
-            if k not in clean and not _usable(v):
-                clean[k] = v
+    except ValueError:
+        _keep_damaged(path)
+        on_disk = {}
+    for k, v in on_disk.items():
+        if k not in clean and not _usable(v):
+            clean[k] = v
     _common.write_safely(path, json.dumps(clean, indent=2))
 
 

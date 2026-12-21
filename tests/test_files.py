@@ -404,12 +404,61 @@ class CustomSources(TempFolder):
         self.assertNotIn("custom_gone", saved)
         self.assertEqual(saved["custom_future"], future)
 
+    def test_a_damaged_file_is_copied_before_saving(self):
+        path = self.dir / T.CUSTOM_FILES["tool"]
+        for i, text in enumerate(('{"custom_mine": {"name": "Mine"},}', "[]")):
+            with self.subTest(text=text), mock.patch("builtins.print") as said:
+                path.write_text(text)
+                self.assertEqual(T.load_custom(self.dir, "tool"), {})
+                self.assertIn("couldn't read", said.call_args[0][0])
+                T.save_custom(self.dir, "tool", {})
+                copy = path.with_name(path.name + (".damaged" if not i else ".damaged2"))
+                self.assertEqual(copy.read_text(), text)
+                self.assertEqual(json.loads(path.read_text()), {})
+
+    def test_a_file_that_cant_be_read_is_left_alone(self):
+        path = self.dir / T.CUSTOM_FILES["tool"]
+        path.write_text('{"custom_mine": {"name": "Mine"}}')
+        with mock.patch.object(Path, "read_text", side_effect=PermissionError("no")):
+            with self.assertRaises(PermissionError):
+                T.save_custom(self.dir, "tool", {})
+        self.assertIn("Mine", path.read_text())
+
     def test_older_entries_still_load(self):
         (self.dir / T.CUSTOM_FILES["tool"]).write_text(json.dumps(
             {"custom_a": {"name": "A", "source": "github", "repo": "o/r"},
              "custom_b": {"name": "B", "source": "static", "urls": ["https://x.org/b.zip"]},
              "custom_c": {"name": "C", "source": "nightly_link", "repo": "o/r"}}))
         self.assertEqual(sorted(T.load_custom(self.dir, "tool")), ["custom_a", "custom_b"])
+
+
+class Readme(unittest.TestCase):
+    def test_lists_every_linux_type(self):
+        part = T.readme_text().split("--linux-formats <type>")[1].split("e.g.")[0]
+        for fmt in T.LINUX_FORMATS:
+            self.assertRegex(part, rf"\b{fmt}\b")
+
+
+class Quiet(unittest.TestCase):
+    def test_only_this_threads_lines_are_left_out(self):
+        out, inside, done = io.StringIO(), threading.Event(), threading.Event()
+
+        def background():
+            with T.quiet():
+                inside.set()
+                done.wait(5)
+                T._say("hidden")
+        with mock.patch.object(sys, "stdout", out):
+            t = threading.Thread(target=background)
+            t.start()
+            inside.wait(5)
+            T._say("shown")
+            done.set()
+            t.join()
+            with T.quiet():
+                pass
+            T._say("shown again")
+        self.assertEqual(out.getvalue(), "shown\nshown again\n")
 
 
 class GitHubToken(unittest.TestCase):
@@ -744,6 +793,120 @@ class DeleteFiles(OtherProgram, TempFolder):
         with self.assertRaises(T.FolderBusy):
             T.delete_all(self.root, self.emu)
         self.assertTrue((self.emu / "Windows" / "pcsx2-v2.6.7z").exists())
+
+
+class Runs(TempFolder):
+    """process() as the command line calls it, with a made-up source and faked downloads."""
+    def setUp(self):
+        super().setUp()
+        for p in (mock.patch.object(T, "download_part", self.fake_download),
+                  mock.patch.dict(T.SETTINGS, {"cpu": list(T.CPU_TYPES), "keep_archived": 0, "jobs": 1}),
+                  mock.patch.dict(T.POLICY, {"mode": "delete"}),
+                  mock.patch("builtins.print")):
+            p.start()
+            self.addCleanup(p.stop)
+        self.downloaded = []
+
+    def fake_download(self, asset, dest_dir, progress):
+        self.downloaded.append(asset.name)
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        part = dest_dir / (asset.name + ".part")
+        part.write_text(asset.sig)
+        return part, "0" * 64
+
+    def run_once(self, cfg):
+        self.downloaded.clear()
+        return T.process(cfg, self.dir, T.ALL_OSES, T.LINUX_FORMATS, False, False, False)
+
+    def on_disk(self, name):
+        return sorted(p.name for p in (self.dir / name).rglob("*")
+                      if p.is_file() and p.name not in ("manifest.json", "checksums.sha256"))
+
+
+class PartOfAReleaseMissing(Runs):
+    """RPCS3's files come from a repository per platform: one that can't be read for now."""
+    CFG = {"name": "Many", "source": "github", "repos": ["o/win", "o/x64", "o/arm64"]}
+    FILES = {"o/win": "emu-{}-win64.7z", "o/x64": "emu-{}-linux64.AppImage",
+             "o/arm64": "emu-{}-linux-aarch64.AppImage"}
+
+    def setUp(self):
+        super().setUp()
+        self.version, self.down = "1", set()
+        p = mock.patch.object(T, "_gh_release", self.release)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def release(self, repo, nightly, want, tag_re=None):
+        if repo in self.down:
+            raise OSError("timed out")
+        name = self.FILES[repo].format(self.version)
+        return {"tag_name": f"{repo[2:]}-{self.version}", "assets": [
+            {"name": name, "browser_download_url": f"https://example.org/{name}", "size": 0,
+             "digest": "sha256:" + hashlib.sha256(name.encode()).hexdigest()}]}
+
+    def names(self, *versions):
+        return sorted(f.format(v) for f, v in zip(self.FILES.values(), versions))
+
+    def test_files_of_the_missing_repository_stay(self):
+        self.run_once(self.CFG)
+        self.assertEqual(self.on_disk("Many"), self.names("1", "1", "1"))
+        self.down = {"o/x64"}
+        self.assertEqual(self.run_once(self.CFG), "up to date")
+        self.assertEqual(self.on_disk("Many"), self.names("1", "1", "1"))
+        self.down = set()                                  # back again: nothing to download
+        self.run_once(self.CFG)
+        self.assertEqual(self.downloaded, [])
+
+    def test_the_others_are_still_updated(self):
+        self.run_once(self.CFG)
+        self.version, self.down = "2", {"o/x64"}
+        self.assertEqual(self.run_once(self.CFG), "updated")
+        self.assertEqual(self.on_disk("Many"), self.names("2", "1", "2"))
+        self.down = set()
+        self.run_once(self.CFG)
+        self.assertEqual(self.on_disk("Many"), self.names("2", "2", "2"))
+
+
+class FixedLinks(Runs):
+    """A fixed download link whose server doesn't answer the check."""
+    CFG = {"name": "Fixed", "source": "static",
+           "urls": [{"url": "https://example.org/f.zip", "os": "Windows"}]}
+
+    def setUp(self):
+        super().setUp()
+        self.error = None
+        p = mock.patch.object(T.urllib.request, "urlopen", self.answer)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def answer(self, req, timeout=None):
+        if self.error:
+            raise self.error
+        r = mock.MagicMock()
+        r.__enter__.return_value.headers = {"ETag": "e1", "Content-Length": "5"}
+        return r
+
+    @staticmethod
+    def http_error(code):
+        return urllib.error.HTTPError("https://example.org/f.zip", code, "no", email.message.Message(),
+                                      io.BytesIO())
+
+    def test_a_failed_check_downloads_nothing(self):
+        self.run_once(self.CFG)
+        for error in (urllib.error.URLError("timed out"), self.http_error(503)):
+            with self.subTest(error=error):
+                self.error = error
+                with self.assertRaisesRegex(RuntimeError, "couldn't check"):
+                    self.run_once(self.CFG)
+                self.error = None
+                self.assertEqual(self.run_once(self.CFG), "up to date")
+                self.assertEqual(self.downloaded, [])
+        self.assertEqual(self.on_disk("Fixed"), ["f.zip"])
+
+    def test_a_server_that_refuses_the_question(self):
+        self.error = self.http_error(405)
+        self.assertEqual(self.run_once(self.CFG), "updated")
+        self.assertEqual(self.run_once(self.CFG), "up to date")
 
 
 if __name__ == "__main__":

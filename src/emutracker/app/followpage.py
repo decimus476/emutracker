@@ -457,6 +457,20 @@ class FollowPage(QWidget):
         self.saved = dict(self.saved, follow=follow)
         self.changed()
 
+    def set_channel(self, eid, mode):
+        """A card's channel was changed (saved already): show it in that project's row, and count
+        it as saved (pending changes elsewhere on the page stay pending)."""
+        for t in self.tables.values():
+            for r in range(t.rowCount()):
+                combo = t.cellWidget(r, 4)
+                if t.item(r, 0).data(Qt.UserRole) == eid and isinstance(combo, QComboBox):
+                    self.loading = True
+                    combo.setCurrentIndex(CHANNELS.index(mode))
+                    self.loading = False
+        if eid in self.saved["follow"]:
+            self.saved = dict(self.saved, follow=dict(self.saved["follow"], **{eid: mode}))
+        self.changed()
+
     def save(self):
         problems = self.problems()
         if problems:

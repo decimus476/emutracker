@@ -429,6 +429,9 @@ def download_part(asset, dest_dir, progress):
                 if e.code == 416 and have:              # "range not satisfiable": start over
                     part.unlink(missing_ok=True)
                     continue
+                if have and _net.temporary_error(e):    # a busy server: keep what we have
+                    raise DownloadInterrupted(f"interrupted at {_files.human(have)} ({e}); "
+                                              f"run again to resume from there") from None
                 raise
             except (OSError, http.client.HTTPException) as e:     # dropped / timed out
                 have = part.stat().st_size if part.exists() else 0

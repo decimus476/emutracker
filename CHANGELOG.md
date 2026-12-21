@@ -11,6 +11,25 @@ and date.
 - The list: 8 emulators, 10 launchers and 13 tools added (among them Geartowns, Geardox,
   VirtualC64, XM8M, Eglantine, OpenEmux, Exodium, FS-UAE Launcher, Redumper GUI, XboxKit and
   ps3dec). New systems: Nintendo Switch 2, FM Towns and PC-8801.
+- RPCS3: when one of its download pages can't be reached, the files you have from it stay
+  (the command line could archive or delete them).
+- Importing settings updates the Follow tab too, so its next Save no longer brings the old
+  choices back. Nor does it undo a channel you changed on a card meanwhile.
+- Update never fetches a build for another CPU type: a release without one for yours (x86-64, say)
+  no longer offers its ARM64 build instead.
+- A busy server (errors 429 and 5xx) no longer throws away a partial download: the next run
+  carries on from there.
+- Fixed download links: a check that fails for now no longer downloads and archives the same
+  file again.
+- A check that fails keeps the release found before it, with the error shown in the card, so an
+  update you know about doesn't disappear.
+- Your own entries: if their file is damaged, Emu Tracker says so and keeps a copy of it before
+  saving (it was overwritten).
+- Moving the emulators folder no longer reports its lock file as a problem, and quitting during a
+  move asks first.
+- Update all and Download all leave out entries that are no longer available.
+- Pausing or cancelling a download that has just finished shows it as done.
+- The Activity log no longer loses lines while something is checked in the background.
 
 ## 1.11.0 (2026-12-10)
 

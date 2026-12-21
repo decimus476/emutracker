@@ -192,9 +192,8 @@ class Card(QFrame):
         self.app.cfg.save()
         self.fetch_missing()
         self.refresh()
-        page = self.app.follow_page
-        if page and not page.dirty:              # keep the Follow tab's Channel column in step
-            page.load()
+        if self.app.follow_page:                 # keep the Follow tab's Channel column in step
+            self.app.follow_page.set_channel(self.entry.id, mode)
 
     def sync_channel(self):
         """Show the channel saved in the settings (after the Follow tab's Save)."""
@@ -393,6 +392,12 @@ class Card(QFrame):
         refresh.clicked.connect(lambda: (self.app.worker.fetch(self.entry, nightly), self.refresh()))
         top.addWidget(refresh)
         self.body_lay.addLayout(top)
+        if cached["error"]:
+            lab = QLabel(f"The last check failed, so this is the release found before it: {cached['error']}")
+            lab.setTextFormat(Qt.PlainText)
+            lab.setWordWrap(True)
+            lab.setStyleSheet(f"color:{_theme.C['red']};")
+            self.body_lay.addWidget(lab)
         self.body_lay.addSpacing(6)
 
         # one click: the build that fits this computer

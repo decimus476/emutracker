@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 The Emu Tracker authors
 """The GitHub token: its file, the environment variable, asking for one."""
-import contextlib
-import io
 import os
 import re
 import urllib.error
@@ -77,7 +75,7 @@ def check_github_token():
     """Ask GitHub whether the token works. Returns (ok, message). Checking the rate
     limit doesn't use up any of the hourly checks."""
     try:
-        with contextlib.redirect_stdout(io.StringIO()):          # no "GET ..." line
+        with _net.quiet():
             info = _net.get_json("https://api.github.com/rate_limit")
         core = info["resources"]["core"]
         if core.get("limit", 0) <= 60:

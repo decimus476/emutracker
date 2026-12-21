@@ -65,20 +65,29 @@ def wanted_names(rel, cfg, extras=False):
     return names
 
 
+def _cpu_fits(old, new):
+    """Whether a build for CPU type `new` can replace one for `old` (T.detect_cpu's answers): the
+    same type, or a name that doesn't say, or a macOS build for both (universal)."""
+    return old == new or None in (old, new) \
+        or "universal" in (old, new) and {old, new} <= {"universal", "x64", "arm64"}
+
+
 def outdated_names(entry, rel, records, nightly):
-    """Files of the latest release that replace older files on disk (one per old file)."""
+    """Files of the latest release that replace older files on disk (one per old file). Never
+    one for another CPU type: a release without a build for yours has no update for it."""
     names = set()
     for rp, rec in records.items():
         if _current(rec, rel):
             continue
         os_name = T.record_os(rp, rec)
         slot = T.file_group(rp, os_name)
-        cands = [a for a in rel.assets
-                 if a.os == os_name and T.file_group(T.asset_rel_path(entry.cfg, a, nightly), a.os) == slot]
-        if not cands:
-            continue
         old_name = rp.rsplit("/", 1)[-1]
         old_cpu, old_ext = T.detect_cpu(old_name), old_name.lower().rsplit(".", 1)[-1]
+        cands = [a for a in rel.assets
+                 if a.os == os_name and T.file_group(T.asset_rel_path(entry.cfg, a, nightly), a.os) == slot
+                 and _cpu_fits(old_cpu, T.detect_cpu(a.name))]
+        if not cands:
+            continue
 
         def score(a):
             return ((T.asset_rel_path(entry.cfg, a, nightly) == rp) * 4

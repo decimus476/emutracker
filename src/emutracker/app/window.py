@@ -43,6 +43,7 @@ class MainWindow(QMainWindow):
         self.custom = {}
         self._log_root = None
         self._health = {}
+        self._moving = 0                     # folders being moved (Settings > Download location)
 
         sys.stdout = _bridge.GuiStream(self.bridge, sys.__stdout__)
         # connected before the lists are built: icon downloads they start can finish before
@@ -464,12 +465,14 @@ class MainWindow(QMainWindow):
                     "If you don't, they stay where they are and the app no longer sees them.") \
                     == QMessageBox.Yes:
                 self.statusBar().showMessage(f"Moving the {title} to {new}...")
+                self._moving += 1
                 self.worker.move_folder(kind, old, new)
                 return
         self.after_folder_change(kind)
 
     def on_move_done(self, kind, moved, problems):
         """A folder finished moving (set_own_folder)."""
+        self._moving -= 1
         if problems:
             QMessageBox.warning(self, _base.APP_NAME, f"Moved {moved} item(s), but not everything:\n\n"
                                 + "\n".join(problems[:10]) + ("\n..." if len(problems) > 10 else ""))
@@ -734,6 +737,8 @@ class MainWindow(QMainWindow):
                 c.channel.blockSignals(False)
                 c.refresh()
             page.resort()
+            page.update_collection()
+        self.follow_page.load()          # or its next Save would bring the old choices back
         self.update_status()
         QMessageBox.information(self, _base.APP_NAME, "Imported: " + ", ".join(done) + ".")
 
@@ -891,7 +896,7 @@ class MainWindow(QMainWindow):
         cfg = dlg.result_cfg
         try:
             key = T.add_custom_emulator(self.cfg.root, cfg, kind)
-        except ValueError as e:
+        except (ValueError, OSError) as e:
             QMessageBox.warning(self, _base.APP_NAME, f"Can't add {cfg['name']}: {e}.")
             return
         self.reload_custom()
@@ -1006,6 +1011,7 @@ class MainWindow(QMainWindow):
         mode = self.cfg.get("collection", "normal")
         if self.hoarding and confirm:            # everything, from every tab
             entries = [c.entry for c in self.followed_cards()]
+        entries = [e for e in entries if not _no_downloads(e)]
         if not entries:
             return
         jobs = [(e, n) for e in entries for n in (channels if channels is not None else self.channels_for(e))]
@@ -1047,6 +1053,7 @@ class MainWindow(QMainWindow):
         if not self.ensure_root():
             return
         root = self.cfg.root
+        entries = [e for e in entries if not _no_downloads(e)]
         todo = [(e, n) for e in entries for n in self.channels_of(e) if _ondisk.channel_records(e, root, n)]
         if not todo:
             QMessageBox.information(self, _base.APP_NAME, "Nothing downloaded here yet - expand an emulator "
@@ -1202,11 +1209,22 @@ class MainWindow(QMainWindow):
                                 "Partial downloads resume next time.") != QMessageBox.Yes:
             ev.ignore()
             return
+        if self._moving and QMessageBox.question(
+                self, _base.APP_NAME, "Files are still being moved to the new folder. If you quit now, the "
+                                      "rest stays in the old folder, where the app no longer sees it. "
+                                      "Quit anyway?") != QMessageBox.Yes:
+            ev.ignore()
+            return
         sys.stdout = sys.__stdout__
         for pool in (self.worker.fetch_pool, self.worker.job_pool, self.worker.icon_pool):
             pool.shutdown(wait=False, cancel_futures=True)
         ev.accept()
         os._exit(0)      # don't wait for downloads still running in worker threads
+
+
+def _no_downloads(entry):
+    """True for an entry with nothing to fetch: no longer available, or a manual download."""
+    return bool(entry.cfg.get("retired") or entry.cfg.get("manual"))
 
 
 USAGE = f"""{_base.APP_NAME} {__version__}

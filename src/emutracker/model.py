@@ -40,6 +40,8 @@ class Release:
     notes: str = ""           # release notes (Markdown on GitHub / Forgejo / GitLab), if the host gives any
     date: str = ""            # release date, YYYY-MM-DD, if known
     url: str = ""             # this release's own page, if known
+    partial: bool = False     # True: some of its repositories / tags couldn't be read, so files
+                              # may be missing from assets that are still current
 
 
 NOTES_LIMIT = 20_000          # characters of release notes kept (some changelogs are huge)

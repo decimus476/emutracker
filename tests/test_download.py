@@ -31,6 +31,7 @@ class Handler(BaseHTTPRequestHandler):
     "wrong-start"  says 206 but sends the file from the start (Content-Range: bytes 0-...)
     "no-range"     says 206 without a Content-Range line
     "cut"          stops half-way through (a dropped connection)
+    a number       answers with that error (503, 404...)
     The server's `etag` (None = none) is sent as ETag; a Range with an If-Range that doesn't
     match it gets the whole file, as real servers do when the file has changed."""
     def log_message(self, *args):
@@ -41,6 +42,11 @@ class Handler(BaseHTTPRequestHandler):
         mode = srv.modes.pop(0) if srv.modes else "ok"
         rng = self.headers.get("Range")
         srv.ranges.append(rng)
+        if isinstance(mode, int):
+            self.send_response(mode)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if rng and self.headers.get("If-Range") is not None and self.headers["If-Range"] != srv.etag:
             rng = None                                  # changed since: the whole new file
         start = int(re.match(r"bytes=(\d+)-", rng).group(1)) if rng else 0
@@ -176,6 +182,27 @@ class Download(unittest.TestCase):
             T.download_part(self.asset(), self.dir, self.progress)
         part, meta = T._part_paths(self.dir, self.asset())
         self.assertTrue(part.exists() and meta.exists())              # for the next run
+
+    def test_a_busy_server_keeps_the_part(self):
+        for code in (503, 429):
+            with self.subTest(code=code):
+                asset = self.asset()
+                part = self.half_done(asset)
+                self.server.modes = [code] * 10
+                with self.assertRaises(T.DownloadInterrupted):
+                    T.download_part(asset, self.dir, self.progress)
+                self.assertEqual(part.read_bytes(), DATA[:1000])
+                self.server.modes, self.server.ranges = [], []
+                self.download(asset)                                   # the next run carries on
+                self.assertEqual(self.server.ranges, ["bytes=1000-"])
+
+    def test_a_file_that_is_gone_leaves_no_part(self):
+        asset = self.asset()
+        part = self.half_done(asset)
+        self.server.modes = [404] * 10
+        with self.assertRaises(T.urllib.error.HTTPError):
+            T.download_part(asset, self.dir, self.progress)
+        self.assertFalse(part.exists())
 
     def test_wrong_checksum(self):
         asset = self.asset("sha256:" + "0" * 64)

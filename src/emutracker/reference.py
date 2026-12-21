@@ -250,8 +250,9 @@ ONE-OFF CHOICES (do not change your saved selection)
       e.g.  --os windows linux
 
   --linux-formats <type> [<type> ...]
-      Only these Linux package types this run: appimage deb rpm flatpak archive
-      ("archive" = tar / zip archives and plain programs)
+      Only these Linux package types this run:
+      appimage deb rpm arch flatpak archive
+      ("arch" = .pkg.tar.zst packages; "archive" = tar / zip archives and plain programs)
       e.g.  --os linux --linux-formats appimage
 
   --nightly

@@ -145,7 +145,9 @@ each version, done and planned. Read it before starting work, and tick items off
   progress_cls=...)`. The GUI always passes `only=` (exact files) and its own progress class, which
   also implements pause (raises `DownloadInterrupted`: partial file kept) and cancel (raises
   `JobCancelled`: partial file deleted). Hand-picked files only retire older files of the same
-  slot and CPU type.
+  slot and CPU type; so does a release with `partial` set (one of several repositories or tags
+  couldn't be read). `T.temporary_error(e)` says which errors keep a partial download and fail a
+  fixed link's check, instead of taking the file as changed.
 - **Following** (1.9.0+): the Follow tab (`FollowPage`, like the web UI's Follow page, with a save
   bar) sets `cfg["followed"]` (entry ids; `None` until `start_following` fills it on the first
   start with everything not in the old `cfg["hidden"]`), the channels, `show_oses`, `formats`,

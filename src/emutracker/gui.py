@@ -161,7 +161,6 @@ _OWNER = {
     'choose_platform_theme': 'dialogs',
     'clear_layout': 'theme',
     'config_dirs': 'config',
-    'contextlib_quiet': 'worker',
     'face': 'theme',
     'flat': 'theme',
     'image_patterns': 'theme',

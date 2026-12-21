@@ -294,6 +294,22 @@ class Gui(unittest.TestCase):
             w.import_settings()
         self.assertEqual(w.cfg["theme"], "xbox")
 
+    def test_import_reaches_the_follow_tab(self):
+        w = self.window()
+        backup = self.tmp / "backup.json"
+        backup.write_text(json.dumps({"app": G.APP_ID, "format": 1, "settings": {
+            "followed": ["emulator:mame"], "show_oses": ["Linux"], "keep_archived": 9,
+            "collection": "hoard_lite"}}))
+        with mock.patch.object(G, "pick_json_file", lambda *a, **k: str(backup)):
+            w.import_settings()
+        self.assertEqual(w.emu_page.get_all.text(), "Hoard lite")       # the button says so too
+        page = w.follow_page
+        self.assertTrue(page.bar.isHidden())
+        page.policy.setCurrentIndex(1)                       # one change, saved
+        page.save()
+        self.assertEqual((w.cfg["followed"], w.cfg["show_oses"], w.cfg["keep_archived"], w.cfg["old_versions"]),
+                         (["emulator:mame"], ["Linux"], 9, "delete"))
+
     # ------------------------------------------------------------------ icons
     def test_icons_never_from_owner_pictures(self):
         tables = {**T.EMULATORS, **T.LAUNCHERS, **T.TOOLS}
@@ -361,6 +377,74 @@ class Gui(unittest.TestCase):
         self.assertEqual(files[0].parent.name, "Windows")
         manifest = json.loads((entry.folder(w.cfg.root) / "manifest.json").read_text())
         self.assertIn("9.9.9", json.dumps(manifest))
+
+    def test_a_failed_check_keeps_the_release_found_before(self):
+        w = self.window()
+        card = w.card("emulator:gearboy")
+        rel = T.Release("9.9.9", "k", [T.Asset("gearboy-9.9.9-windows-x64.zip", "https://example.org/g.zip",
+                                               "Windows", 5)])
+        w.store.put(card.entry.id, False, rel, "")
+        w.worker.fetch_now(card.entry, False)                    # offline
+        cached = w.store.get(card.entry.id, False)
+        self.assertEqual(cached["rel"].version, "9.9.9")
+        self.assertTrue(cached["error"])
+        w.worker.fetching.clear()
+        card.toggle()
+        self.assertTrue(any("The last check failed" in lab.text() for lab in card.body.findChildren(QLabel)))
+        w.store.put(card.entry.id, False, None, "No longer available: gone")      # not a failure
+        self.assertIsNone(w.store.get(card.entry.id, False)["rel"])
+
+    def test_pause_too_late_is_a_finished_download(self):
+        w = self.window()
+        entry = w.card("emulator:gearboy").entry
+        rel = T.Release("9.9.9", "k", [T.Asset("g-windows-x64.zip", "https://example.org/g.zip", "Windows", 5)])
+        w.store.put(entry.id, False, rel, "")
+        states = []
+        w.bridge.job_state.connect(lambda _job, state, _detail: states.append(state))
+
+        def process(*_a, **_k):
+            w.worker.stop(1, "pause")
+            return "updated"
+        with mock.patch.object(T, "process", process):
+            w.worker.enqueue(entry, False, {"g-windows-x64.zip"}, "test")
+            deadline = time.time() + 10
+            while time.time() < deadline and not set(states) - {"queued", "running"}:
+                self.pump(0.05)
+        self.assertEqual(states[-1], "updated")
+
+    def test_moving_the_emulators_folder(self):
+        w = self.window()
+        old = w.cfg.root
+        (old / "Dolphin").mkdir(parents=True)
+        (old / "Dolphin" / "x").write_text("x")
+        with T.COLLECTION_LOCK.hold(old):
+            pass                                          # leaves its lock file behind
+        SHOWN.clear()
+        w.set_own_folder("emulator", str(self.tmp / "New"))
+        self.assertTrue(w._moving)
+        with mock.patch.object(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.StandardButton.No)):
+            ev = mock.Mock()
+            w.closeEvent(ev)                              # asks first; No: stays open
+        ev.ignore.assert_called_once()
+        deadline = time.time() + 10
+        while time.time() < deadline and w._moving:
+            self.pump(0.05)
+        self.assertFalse(w._moving)
+        self.assertEqual(SHOWN, [])                       # nothing to complain about
+        self.assertTrue((self.tmp / "New" / "Dolphin" / "x").exists())
+        self.assertLessEqual({p.name for p in old.iterdir()} if old.exists() else set(),
+                             {T.LOCK_FILE, T.LOG_FILE})   # (the old log stays, on purpose)
+
+    def test_nothing_queued_for_retired_entries(self):
+        w = self.window()
+        card = w.card("emulator:gearboy")
+        queued = []
+        with mock.patch.dict(card.entry.cfg, {"retired": "gone"}), \
+                mock.patch.object(w.worker, "enqueue", lambda *a, **k: queued.append(a)), \
+                mock.patch.object(G, "channel_records", lambda *a: {"Windows/g.zip": {"key": "k"}}):
+            w.queue_update([card.entry])
+            w.download_all([card.entry])
+        self.assertEqual(queued, [])
 
     # -- the Files window: what's on disk, deleting files --
     def files_window(self):
@@ -558,6 +642,32 @@ class Gui(unittest.TestCase):
         self.assertEqual(t.item(r, 0).checkState(), Qt.Unchecked)
         self.assertFalse(page.bar.isHidden())                 # the CPU change is still waiting
         self.assertIn("x86", w.cfg["cpu"])
+
+    def test_channel_from_a_card_survives_the_follow_tabs_save(self):
+        w = self.window()
+        page = w.follow_page
+        page.cpu_boxes["x86"].setChecked(False)              # a change waiting to be saved
+        w.card("emulator:pcsx2").channel.setCurrentIndex(1)
+        t, r = self.follow_row(page, "emulator:pcsx2")
+        self.assertEqual(t.cellWidget(r, 4).currentIndex(), 1)
+        self.assertFalse(page.cpu_boxes["x86"].isChecked())
+        page.save()
+        self.assertEqual(w.cfg["channels"]["emulator:pcsx2"], "nightly")
+        self.assertNotIn("x86", w.cfg["cpu"])
+
+    def test_update_never_changes_the_cpu_type(self):
+        entry = G.Entry("emulator", "demo", {"name": "Demo", "source": "github", "repo": "a/b"})
+
+        def update(have, *new):
+            rel = T.Release("2", "k2", [T.Asset(n, "https://example.org/" + n, T.detect_os(n), sig=n) for n in new])
+            os_name = T.detect_os(have)
+            return G.outdated_names(entry, rel, {f"{os_name}/{have}": {"key": "k1", "os": os_name}}, False)
+        x64, arm64 = "emu-2-linux-x86_64.AppImage", "emu-2-linux-aarch64.AppImage"
+        self.assertEqual(update("emu-1-linux-x86_64.AppImage", arm64), set())
+        self.assertEqual(update("emu-1-linux-x86_64.AppImage", arm64, x64), {x64})
+        self.assertEqual(update("emu-1-linux.AppImage", x64), {x64})            # the name didn't say
+        self.assertEqual(update("emu-1-macos-x64.dmg", "emu-2-macos-universal.dmg"),
+                         {"emu-2-macos-universal.dmg"})
 
     def test_nothing_followed(self):
         w = self.window()

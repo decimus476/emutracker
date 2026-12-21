@@ -233,9 +233,11 @@ def process(cfg, root, oses, formats, nightly, force, dry_run, rel=None, only=No
     groups = {_manifest.file_group(rp, a.os) for a, rp in wanted}
     old = [rp for rp, r in records.items()
            if r.get("key") != rel.key and _manifest.file_group(rp, _manifest.record_os(rp, r)) in groups]
-    if only is not None:
+    if only is not None or rel.partial:
         # Hand-picked files only replace older files of the same CPU type in their slot,
-        # e.g. downloading the arm64 build leaves your older x64 build alone.
+        # e.g. downloading the arm64 build leaves your older x64 build alone. The same when
+        # part of the release couldn't be read (one of RPCS3's repositories): the x64 build
+        # may be missing from the list, not replaced.
         picked = {(_manifest.file_group(rp, a.os), _classify.detect_cpu(a.name)) for a, rp in wanted}
         old = [rp for rp in old
                if (_manifest.file_group(rp, _manifest.record_os(rp, records[rp])), _classify.detect_cpu(rp.rsplit("/", 1)[-1])) in picked]

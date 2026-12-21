@@ -1,9 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 The Emu Tracker authors
 """One fetcher per kind of download site (FETCHERS), release notes, project status."""
-import contextlib
 import hashlib
-import io
 import re
 import urllib.error
 import urllib.parse
@@ -176,7 +174,8 @@ def fetch_github(cfg, nightly):
     # newest of publish dates and file uploads (a rolling tag keeps its 2021 date while
     # its files are replaced with new builds)
     date = max([r.get("published_at") or "" for r in found] + stamps)[:10]
-    return _model.Release(version, key, assets, notes=_model._notes(notes), date=date, url=found[0].get("html_url", ""))
+    return _model.Release(version, key, assets, notes=_model._notes(notes), date=date,
+                          url=found[0].get("html_url", ""), partial=bool(errors))
 
 
 def fetch_forgejo(cfg, nightly):
@@ -509,6 +508,8 @@ def fetch_static(cfg, nightly):
         {"url": "https://host/file.zip", "os": "Windows", "name": "optional-filename.zip"}
     The OS is guessed from the filename when "os" is omitted. A change is detected from
     the server's ETag / Last-Modified / size, so a re-uploaded file is downloaded again.
+    If a server can't be reached for now, the check fails (a server that only refuses
+    this kind of question doesn't count: its file is downloaded if it isn't there).
     Optional "version": "3.64" is just a label shown in the output.
     """
     urls = cfg.get("urls") or []
@@ -529,6 +530,10 @@ def fetch_static(cfg, nightly):
                 m = re.search(r"filename\*?=(?:UTF-8'')?\"?([^\";]+)\"?", h.get("Content-Disposition", ""), re.I)
                 fname = urllib.parse.unquote(m.group(1)).strip() if m else None
         except Exception as e:
+            if _net.temporary_error(e):
+                # Without the server's answer the file would look changed, and be downloaded
+                # and archived again. A failed check changes nothing; the next one sorts it out.
+                raise RuntimeError(f"couldn't check {url}: {e}") from None
             print(f"    (couldn't check {url}: {e}; will download if not present)")
         name = spec.get("name") or fname or urllib.parse.unquote(url.split("?")[0].rstrip("/").rsplit("/", 1)[-1])
         item = {"name": name, "url": url, "size": size, "sig": f"static:{sig}" if sig.strip("|") else ""}
@@ -536,10 +541,7 @@ def fetch_static(cfg, nightly):
             item["os"] = spec["os"]
         items.append(item)
         sigs.append(f"{name}:{sig}")
-    assets = []
-    with contextlib.redirect_stdout(io.StringIO()):       # we report unmatched files ourselves
-        guessed = build_assets(dict(cfg, default_os=None), [i for i in items if "os" not in i])
-    assets.extend(guessed)
+    assets = build_assets(dict(cfg, default_os=None), [i for i in items if "os" not in i])
     for it in items:
         if "os" in it:
             assets.append(_model.Asset(it["name"], it["url"], it["os"], it.get("size", 0), sig=it["sig"]))

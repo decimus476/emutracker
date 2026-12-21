@@ -3,7 +3,6 @@
 """Worker: release checks, downloads, icons and disk use, in the background."""
 from __future__ import annotations
 
-import contextlib
 import json
 import re
 import shutil
@@ -90,8 +89,9 @@ class Worker:
         """Move everything in an emulators / launchers / tools folder to the new folder
         chosen for them (in the background: across drives it's a copy). Anything already in
         the new folder is left alone, and the old folder is removed if that empties it.
-        Holds the collection lock, so the command line doesn't work on the folder meanwhile."""
-        root = self.cfg.root
+        Holds the collection lock, so the command line doesn't work on the folder meanwhile
+        (for the emulators, the lock in the old folder: that's the one it would take)."""
+        root = old if kind == "emulator" else self.cfg.root
 
         def run():
             moved, problems = 0, []
@@ -99,6 +99,8 @@ class Worker:
                 with T.COLLECTION_LOCK.hold(root):
                     new.mkdir(parents=True, exist_ok=True)
                     for item in sorted(old.iterdir()):
+                        if item.name == T.LOCK_FILE:         # each folder has its own
+                            continue
                         if (new / item.name).exists():
                             # (the log is restarted in the new folder: the old one just stays)
                             if not item.name.startswith(T.LOG_FILE):
@@ -109,8 +111,9 @@ class Worker:
                             moved += 1
                         except OSError as e:
                             problems.append(f"{item.name}: {e}")
-                    if not any(old.iterdir()):
-                        old.rmdir()
+                if not any(p.name != T.LOCK_FILE for p in old.iterdir()):
+                    (old / T.LOCK_FILE).unlink(missing_ok=True)
+                    old.rmdir()
             except (OSError, T.FolderBusy) as e:
                 problems.append(str(e))
             for line in problems:
@@ -152,7 +155,7 @@ class Worker:
         release cache and the download folder's source health record, and return
         (release or None, error text)."""
         cfg = entry.cfg
-        rel, err = None, ""
+        rel, err, failed = None, "", False
         if cfg.get("retired"):
             err = f"No longer available: {cfg['retired']}"
         elif cfg.get("manual"):
@@ -164,13 +167,14 @@ class Worker:
                 if rel is None:
                     err = "No download links configured"
             except Exception as e:
+                failed = True
                 err = T.github_error(cfg.get("repo", ""), e) if cfg.get("source") == "github" else str(e)
                 print(f"  !! {entry.name}: {err}")
             root = self.cfg.root
             if root:
                 with self.status_lock:
                     T.record_status(root, cfg, nightly, "failed" if err else "checked", err)
-        self.store.put(entry.id, nightly, rel, err)
+        self.store.put(entry.id, nightly, rel, err, keep_last=failed)
         if rel and not nightly:
             self.check_project(entry)
         return rel, err
@@ -223,7 +227,7 @@ class Worker:
                     raise RuntimeError("no download location set")
                 cached = self.store.get(entry.id, nightly)
                 rel = cached and cached["rel"]
-                stale = not rel or time.time() - cached["fetched"] > _config.FRESH_FOR_DOWNLOAD
+                stale = not rel or cached["error"] or time.time() - cached["fetched"] > _config.FRESH_FOR_DOWNLOAD
                 if not rel or (stale and not exact) or names is None:
                     rel, err = self.fetch_now(entry, nightly)
                     self.bridge.release_ready.emit(entry.id, nightly)
@@ -234,7 +238,7 @@ class Worker:
                     # then just the newest release - the stable one. Don't keep it twice.
                     st = self.store.get(entry.id, False)
                     stable_rel = (st or {}).get("rel")
-                    if stable_rel is None or time.time() - st["fetched"] > _config.FRESH_FOR_DOWNLOAD:
+                    if stable_rel is None or st["error"] or time.time() - st["fetched"] > _config.FRESH_FOR_DOWNLOAD:
                         stable_rel, _ = self.fetch_now(entry, False)
                     if stable_rel is not None and stable_rel.key == rel.key:
                         print(f"  {entry.name}: the newest {entry.nightly_label} release is the stable one "
@@ -265,6 +269,8 @@ class Worker:
                 print(f"  !! {entry.name} failed: {err}")
                 T.LOG.error(f"{entry.name}: {err}")
             flag = self.flags.get(job_id)
+            if status in ("updated", "up to date", "unpacked"):
+                flag = None                          # finished before the button took effect
             if flag:                                 # stopped by you, not the source's fault
                 status, err = ("paused" if flag == "pause" else "cancelled"), ""
                 if flag == "cancel":
@@ -307,7 +313,7 @@ class Worker:
     def check_app_update(self, repo):
         def run():
             try:
-                with contextlib_quiet():
+                with T.quiet():
                     data = T.get_json(f"https://api.github.com/repos/{repo}/releases?per_page=30")
                 self.bridge.app_update.emit(T.app_releases(data), "")
             except Exception as e:
@@ -422,13 +428,6 @@ class Worker:
                 u = urllib.parse.urlsplit(page)
                 urls.append(f"{u.scheme}://{u.netloc}/favicon.ico")
         return urls
-
-
-def contextlib_quiet():
-    """Hide tracker's "GET ..." lines for background checks."""
-    import contextlib
-    import io
-    return contextlib.redirect_stdout(io.StringIO())
 
 
 def _get(url, limit, plain_ua=False):

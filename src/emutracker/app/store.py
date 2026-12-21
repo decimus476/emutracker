@@ -48,9 +48,13 @@ class ReleaseStore:
         with self.lock:
             return self.data.get(self._k(eid, nightly))
 
-    def put(self, eid, nightly, rel, error):
-        """Remember a check's result (release or error) and save the whole cache to disk."""
+    def put(self, eid, nightly, rel, error, keep_last=False):
+        """Remember a check's result (release or error) and save the whole cache to disk.
+        keep_last: the check failed, so the release found before (if any) is still the latest
+        known; it stays, with the error beside it."""
         with self.lock:
+            if rel is None and keep_last:
+                rel = (self.data.get(self._k(eid, nightly)) or {}).get("rel")
             self.data[self._k(eid, nightly)] = {"rel": rel, "error": error, "fetched": time.time()}
             snapshot = {k: {"rel": asdict(v["rel"]) if v["rel"] else None, "error": v["error"],
                             "fetched": v["fetched"]} for k, v in self.data.items()}
