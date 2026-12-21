@@ -6,6 +6,12 @@ desktop app shows them (the **New version** notice, Settings > About > **Release
 New changes go under "Unreleased"; `packaging/release.sh` turns that heading into the version
 and date.
 
+## Unreleased
+
+- The list: 8 emulators, 10 launchers and 13 tools added (among them Geartowns, Geardox,
+  VirtualC64, XM8M, Eglantine, OpenEmux, Exodium, FS-UAE Launcher, Redumper GUI, XboxKit and
+  ps3dec). New systems: Nintendo Switch 2, FM Towns and PC-8801.
+
 ## 1.11.0 (2026-12-10)
 
 - The desktop app tells you when a new version is out: **New version** at the far left of the

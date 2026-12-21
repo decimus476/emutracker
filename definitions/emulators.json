@@ -86,7 +86,10 @@
     "ngage": "Nokia N-Gage / Symbian phones",
     "x16": "Commander X16",
     "lindbergh": "Sega Lindbergh (arcade)",
-    "pinball": "Pinball machines and tables"
+    "pinball": "Pinball machines and tables",
+    "switch2": "Nintendo Switch 2",
+    "fmtowns": "Fujitsu FM Towns",
+    "pc88": "NEC PC-8801"
   },
   "emulators": {
     "dolphin": {
@@ -883,6 +886,75 @@
       "repo": "libretro/ludo",
       "systems": ["libretro"],
       "note": "simple frontend for libretro cores"
+    },
+    "geartowns": {
+      "name": "Geartowns",
+      "icon": "https://raw.githubusercontent.com/drhelius/Geartowns/HEAD/platforms/shared/desktop/icons/geartowns-256.png",
+      "source": "github",
+      "repo": "drhelius/Geartowns",
+      "extra_re": [["unsorted", "\\.mcpb$"]],
+      "systems": ["fmtowns"],
+      "why": ".mcpb = MCP server bundles (for AI assistants), not the emulator"
+    },
+    "geardox": {
+      "name": "Geardox",
+      "icon": "https://raw.githubusercontent.com/drhelius/Geardox/HEAD/platforms/shared/desktop/icons/geardox-256.png",
+      "source": "github",
+      "repo": "drhelius/Geardox",
+      "extra_re": [["unsorted", "\\.mcpb$"]],
+      "systems": ["dos", "pc_vintage"],
+      "why": ".mcpb = MCP server bundles (for AI assistants), not the emulator"
+    },
+    "virtualc64": {
+      "name": "VirtualC64",
+      "icon": "https://raw.githubusercontent.com/dirkwhoffmann/virtualc64/HEAD/Manual/docs/public/icon.png",
+      "source": "github",
+      "repo": "dirkwhoffmann/virtualc64",
+      "default_os": "macOS",
+      "systems": ["c64"],
+      "note": "macOS"
+    },
+    "fujisan": {
+      "name": "Fujisan",
+      "icon": "https://raw.githubusercontent.com/pedgarcia/fujisan/HEAD/images/FujisanLogoIcon.png",
+      "source": "github",
+      "repo": "pedgarcia/fujisan",
+      "systems": ["atari8"],
+      "note": "built on Atari800, with FujiNet support"
+    },
+    "xm8m": {
+      "name": "XM8M",
+      "icon": "https://raw.githubusercontent.com/bubio/xm8m/HEAD/Builder/Android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+      "source": "github",
+      "repo": "bubio/xm8m",
+      "systems": ["pc88"]
+    },
+    "gecko": {
+      "name": "Gecko",
+      "icon": "",
+      "source": "github",
+      "repo": "ioncodes/gecko",
+      "systems": ["gcn", "wii"],
+      "why": "Stable is its rolling \"release\" tag, nightly its \"nightly\" tag. The nightly's -dbg- files are debugger builds, so they go with the debug extras.",
+      "extra_re": [["debug", "-dbg-"]]
+    },
+    "eglantine": {
+      "name": "Eglantine",
+      "icon": "https://raw.githubusercontent.com/Eglantine-Community/Eglantine/HEAD/dist/Eglantine.png",
+      "source": "github",
+      "repo": "Eglantine-Community/Eglantine",
+      "exclude": "\\.zsync$",
+      "systems": ["switch2"],
+      "note": "experimental; based on Eden",
+      "why": "exclude: update data for the AppImages. Every build also comes as -pgo (optimised with profiling data)."
+    },
+    "sharpemu": {
+      "name": "SharpEmu",
+      "icon": "https://raw.githubusercontent.com/sharpemu/sharpemu/HEAD/assets/images/SharpEmu.ico",
+      "source": "github",
+      "repo": "sharpemu/sharpemu",
+      "systems": ["ps5", "ps4"],
+      "note": "experimental"
     }
   },
   "launchers": {
@@ -1053,6 +1125,99 @@
       "repo": "bmsuseluda/emuze",
       "platforms": "Windows, Linux",
       "about": "emulation front end: launch retro games fast, controller friendly"
+    },
+    "openemux": {
+      "name": "OpenEmux",
+      "icon": "https://raw.githubusercontent.com/guilhermefeitosa66/OpenEmux/HEAD/docs/assets/logo.png",
+      "source": "github",
+      "repo": "guilhermefeitosa66/OpenEmux",
+      "tag_re": "^v\\d",
+      "exclude": "^OpenEmux-mobile\\.apk$",
+      "platforms": "Windows, macOS, Linux, Android",
+      "about": "emulator frontend inspired by OpenEmu",
+      "why": "tag_re: the repository also publishes its macOS build tools as releases. exclude: a second copy of the Android app."
+    },
+    "gameflow_deck": {
+      "name": "Gameflow Deck",
+      "icon": "https://media.githubusercontent.com/media/simeonradivoev/gameflow-deck/HEAD/src/mainview/public/256x256.png",
+      "source": "github",
+      "repo": "simeonradivoev/gameflow-deck",
+      "platforms": "Windows, Linux",
+      "about": "retro gaming frontend for handhelds and controllers"
+    },
+    "kyaraben": {
+      "name": "Kyaraben",
+      "icon": "https://raw.githubusercontent.com/fnune/kyaraben/HEAD/ui/build/icon.png",
+      "source": "github",
+      "repo": "fnune/kyaraben",
+      "exclude": "\\.pak\\.zip$|NextUI",
+      "platforms": "Linux",
+      "about": "sets up emulators on Linux / Steam Deck and syncs saves with Syncthing",
+      "why": "exclude: the add-on for NextUI handhelds, not the Linux app."
+    },
+    "console_launcher": {
+      "name": "Console Launcher",
+      "source": "github",
+      "repo": "likeich/console-launcher",
+      "platforms": "Android",
+      "about": "Android launcher and emulation frontend (beta)",
+      "why": "The repository holds the themes and the app's .apk releases, not its source code."
+    },
+    "playfieldportal": {
+      "name": "PlayFieldPortal",
+      "source": "github",
+      "repo": "JohnnyCollado/PlayFieldPortal",
+      "platforms": "Android",
+      "about": "Android frontend in the style of the PSP's menu"
+    },
+    "exodium": {
+      "name": "Exodium",
+      "icon": "https://raw.githubusercontent.com/tvollstaedt/exodium/HEAD/src-tauri/icons/icon.png",
+      "source": "github",
+      "repo": "tvollstaedt/exodium",
+      "tag_re": "^v\\d",
+      "exclude": "^Exodium-(?:linux|macos|windows)-|\\.sig$|^latest\\.json$",
+      "default_os": "macOS",
+      "platforms": "Windows, macOS, Linux",
+      "about": "launcher for the eXoDOS collections",
+      "why": "tag_re: the repository also publishes artwork packs as releases (content-v10). exclude: second copies of the builds under names without a version, and update data. default_os: Exodium.app.tar.gz."
+    },
+    "fs_uae_launcher": {
+      "name": "FS-UAE Launcher",
+      "icon": "https://raw.githubusercontent.com/FrodeSolheim/fs-uae-launcher/HEAD/share/icons/hicolor/256x256/apps/fs-uae-launcher.png",
+      "source": "github",
+      "repo": "FrodeSolheim/fs-uae-launcher",
+      "exclude": "^debian\\.tar|\\.dsc$|\\.spec$|^fs-uae-launcher-\\d.*\\.tar\\.xz$",
+      "platforms": "Windows, macOS, Linux",
+      "about": "frontend for the FS-UAE Amiga emulator",
+      "why": "exclude: source code and packaging files."
+    },
+    "ample": {
+      "name": "Ample",
+      "icon": "https://raw.githubusercontent.com/ksherlock/ample/HEAD/Ample/Assets.xcassets/AppIcon.appiconset/icon-256.png",
+      "source": "github",
+      "repo": "ksherlock/ample",
+      "default_os": "macOS",
+      "platforms": "macOS",
+      "about": "frontend for MAME's Apple computers (Apple II, Macintosh...)"
+    },
+    "titanius": {
+      "name": "Titanius Launcher",
+      "icon": "https://raw.githubusercontent.com/dsolonenko/titanius-launcher/HEAD/web/icons/Icon-512.png",
+      "source": "github",
+      "repo": "dsolonenko/titanius-launcher",
+      "platforms": "Android",
+      "about": "minimal, controller-first Android frontend"
+    },
+    "xsemu": {
+      "name": "XSEmu Launcher",
+      "icon": "https://raw.githubusercontent.com/zortos293/XSEmu/HEAD/assets/logo/XSEmu.ico",
+      "source": "github",
+      "repo": "zortos293/XSEmu",
+      "exclude": "manifest\\.json$",
+      "platforms": "Windows, Linux",
+      "about": "launcher for Xbox Series games and the runners that play them (experimental)",
+      "why": "A launcher: its own emulator core was discontinued on 7 December 2026. Runners are third-party projects it installs itself; some were taken down in December 2026, so check on this entry."
     }
   },
   "tools": {
@@ -1269,6 +1434,115 @@
       "platforms": "Windows, macOS, Linux",
       "about": "backs up save files of PC games and emulators",
       "why": "exclude: the -legal.zip file (licence texts)."
+    },
+    "redumper_gui": {
+      "name": "Redumper GUI",
+      "icon": "https://raw.githubusercontent.com/Deterous/Redumper-GUI/HEAD/assets/icon/icon.png",
+      "source": "github",
+      "repo": "Deterous/Redumper-GUI",
+      "platforms": "Windows, macOS, Linux",
+      "about": "window for redumper, the disc dumper used for Redump"
+    },
+    "xboxkit": {
+      "name": "XboxKit",
+      "source": "github",
+      "repo": "Deterous/XboxKit",
+      "platforms": "Windows, macOS, Linux",
+      "about": "converts Xbox / Xbox 360 disc images between Redump ISO and XISO"
+    },
+    "ps3dec": {
+      "name": "ps3dec",
+      "source": "github",
+      "repo": "Redrrx/ps3dec",
+      "platforms": "Windows, macOS, Linux",
+      "about": "decrypts PS3 disc images (command line)"
+    },
+    "ps3_quick_disc_decryptor": {
+      "name": "PS3 Quick Disc Decryptor",
+      "icon": "https://raw.githubusercontent.com/ElektroStudios/PS3-Quick-Disc-Decryptor/HEAD/Images/App_icon.png",
+      "source": "github",
+      "repo": "ElektroStudios/PS3-Quick-Disc-Decryptor",
+      "exclude": "with\\.keys",
+      "platforms": "Windows, Linux",
+      "about": "decrypts PS3 disc images in batches (PS3Dec with a window)",
+      "why": "exclude: releases up to v1.3.3 also came with disc keys, which the list doesn't carry; v2.0 has none."
+    },
+    "rom_librarian": {
+      "name": "ROM Librarian",
+      "icon": "https://raw.githubusercontent.com/Roboall93/ROM-Librarian/HEAD/cartridge.ico",
+      "source": "github",
+      "repo": "Roboall93/ROM-Librarian",
+      "platforms": "Windows, Linux",
+      "about": "renames, sorts and compresses ROM collections"
+    },
+    "romie": {
+      "name": "ROMie",
+      "icon": "https://raw.githubusercontent.com/JZimz/romie/HEAD/src/assets/icons/app/png/128x128.png",
+      "source": "github",
+      "repo": "JZimz/romie",
+      "platforms": "Windows, macOS, Linux",
+      "about": "ROM manager that syncs games to retro handhelds"
+    },
+    "gameforge": {
+      "name": "GameForge",
+      "source": "github",
+      "repo": "tschertel/gameforge",
+      "platforms": "Windows, macOS, Linux",
+      "about": "compresses, checks and organises game backups (CHD, RVZ, NSZ, 1G1R...)"
+    },
+    "rom_weaver": {
+      "name": "rom-weaver",
+      "icon": "https://raw.githubusercontent.com/rom-weaver/rom-weaver/HEAD/packages/rom-weaver-webapp/design/icon-masters/brand-mark.svg",
+      "source": "github",
+      "repo": "rom-weaver/rom-weaver",
+      "tag_re": "^v\\d",
+      "exclude": "-emulator-|identify-data|cli-assets",
+      "platforms": "Windows, macOS, Linux",
+      "about": "patches and converts ROMs (command line + web app)",
+      "why": "tag_re: the repository also publishes build parts as releases (emulator-runtime-ci-*). exclude: those same parts inside a release, and data the command line fetches itself."
+    },
+    "unipatcher": {
+      "name": "UniPatcher",
+      "icon": "https://raw.githubusercontent.com/btimofeev/UniPatcher/HEAD/google-play/ic_launcher-web.png",
+      "source": "github",
+      "repo": "btimofeev/UniPatcher",
+      "platforms": "Android",
+      "about": "applies ROM patches (IPS, BPS, xdelta...) on Android"
+    },
+    "hdl_batch_installer": {
+      "name": "HDL Batch Installer",
+      "icon": "https://raw.githubusercontent.com/israpps/HDL-Batch-installer/HEAD/HDL-Batch-installer-SRC/gfx/main.ico",
+      "source": "github",
+      "repo": "israpps/HDL-Batch-installer",
+      "exclude": "^Translation-template",
+      "default_os": "Windows",
+      "platforms": "Windows",
+      "about": "installs PS2 games to a PS2 hard drive in batches",
+      "why": "Its newest release is the rolling \"Latest\" tag. exclude: a file for translators."
+    },
+    "retroscrap2000": {
+      "name": "RetroScrap 2000",
+      "source": "github",
+      "repo": "gruetze-software/RetroScrap-2000-Releases",
+      "default_os": "Windows",
+      "platforms": "Windows",
+      "about": "scrapes artwork and game info from ScreenScraper"
+    },
+    "savestate": {
+      "name": "SaveState",
+      "icon": "https://raw.githubusercontent.com/Matteo842/SaveState/HEAD/icon.png",
+      "source": "github",
+      "repo": "Matteo842/SaveState",
+      "platforms": "Windows, Linux",
+      "about": "backs up save files of PC games and emulators"
+    },
+    "emusync": {
+      "name": "EmuSync",
+      "icon": "https://raw.githubusercontent.com/emu-sync/EmuSync/HEAD/src/EmuSync.UI/assets/icon.png",
+      "source": "github",
+      "repo": "emu-sync/EmuSync",
+      "platforms": "Windows, Linux",
+      "about": "syncs save files between computers through cloud storage"
     }
   }
 }
