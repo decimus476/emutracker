@@ -160,6 +160,11 @@ class Gui(unittest.TestCase):
                     {"version": mine, "url": "", "date": "", "notes": "- What this one brought"}]
         notes = sys.modules["emutracker.app.notes"].AppNotesDialog
         shown = []
+        # The start-up tip comes 0.4 s after the window opens: on a slow computer that's in the
+        # middle of this test, and it would replace the message checked below.
+        tip = mock.patch.object(G.MainWindow, "auto_check", lambda _w: None)
+        tip.start()
+        self.addCleanup(tip.stop)
         w = self.window()
         bar, btn = w.statusBar(), w.app_update_btn
         self.assertFalse(btn.isVisibleTo(w))

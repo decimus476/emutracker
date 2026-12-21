@@ -31,6 +31,9 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Qt for the GUI tests (offscreen, no screen needed)
         run: |
+          # Microsoft's package source comes with GitHub's machines; nothing here needs it, and
+          # apt stops when its server is down
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update -qq
           sudo apt-get install -y -qq libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 >/dev/null
           pip install -q "$(grep -i '^pyside6' packaging/pyinstaller/requirements.txt)"
@@ -135,6 +138,9 @@ jobs:
 
       - name: Smoke test the AppImage
         run: |
+          # Microsoft's package source comes with GitHub's machines; nothing here needs it, and
+          # apt stops when its server is down
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update -qq
           sudo apt-get install -y -qq libegl1 libxkbcommon0 libfontconfig1 libdbus-1-3 >/dev/null
           app=$(ls dist/*.AppImage)
