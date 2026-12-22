@@ -99,6 +99,36 @@ def choose_files(assets, oses, formats, partial=False):
     return why, fallbacks, not_wanted
 
 
+def _name_old_builds(emu_dir, records, key):
+    """Decide the name each older build gets in _archive, before any of its files goes there:
+    its version, or, when _archive already holds another build of that name (a rolling
+    "latest" built twice in a day), its version and time. One name for all its files, noted in
+    their records ("archive_as") so that a run that was paused goes on with it: the
+    keep-last-N limit counts each name as a version, and would delete part of a build that
+    had two."""
+    builds, taken = {}, set()
+    for rp, r in records.items():
+        if r.get("key") != key and not r.get("archive_as"):
+            builds.setdefault((r.get("key"), r.get("version") or "old"), []).append(rp)
+    for rp in records:
+        arch = (emu_dir / rp).parent / "_archive"
+        if arch.is_dir():
+            taken.update(p.name.split("__", 1)[0] for p in arch.iterdir() if "__" in p.name)
+    taken.update(_files.safe_name(r["archive_as"]) for r in records.values() if r.get("archive_as"))
+    for (_, version), rps in builds.items():
+        name = version
+        if _files.safe_name(name) in taken:
+            times = [(emu_dir / rp).stat().st_mtime for rp in rps if (emu_dir / rp).exists()]
+            when = datetime.fromtimestamp(min(times)) if times else datetime.now()
+            name, n = f"{version}_{when:%Y-%m-%d_%H%M%S}", 1
+            while _files.safe_name(name) in taken:
+                n += 1
+                name = f"{version}_{when:%Y-%m-%d_%H%M%S}-{n}"
+        taken.add(_files.safe_name(name))
+        for rp in rps:
+            records[rp]["archive_as"] = name
+
+
 def process(cfg, root, oses, formats, nightly, force, dry_run, rel=None, only=None, progress_cls=None,
             pick=None):
     """Check one emulator (or launcher / tool) for a new release and bring its folder
@@ -233,6 +263,7 @@ def process(cfg, root, oses, formats, nightly, force, dry_run, rel=None, only=No
             r.pop("unpacked", None)
         if current and not force:
             records[rp] = dict(r, key=rel.key, version=rel.version, sig=a.sig, os=a.os)   # keeps "sha256"
+            records[rp].pop("archive_as", None)      # (part of the new release now)
         else:
             todo.append((a, rp))
 
@@ -310,12 +341,14 @@ def process(cfg, root, oses, formats, nightly, force, dry_run, rel=None, only=No
     # Step 8: archive or delete the versions being replaced? (asks, unless decided already)
     prune = resolve_prune(name, old_label, rel.version, [emu_dir / rp for rp in old]) \
         if old else False
+    if not prune:
+        _name_old_builds(emu_dir, records, rel.key)
 
     def finish(a, rp, part):
         """Move a finished download into place (retiring the file it replaces, if it has
         the same name), record it in the manifest with its SHA-256, and unpack it."""
         prev = records.get(rp)
-        prev_ver = (prev or {}).get("version") or "old"
+        prev_ver = (prev or {}).get("archive_as") or (prev or {}).get("version") or "old"
         part, sha256 = part
         # The same release downloaded again (--force): its unpacked folder is this very
         # version, and may hold saves and settings (portable emulators), so it stays as it
@@ -383,9 +416,10 @@ def process(cfg, root, oses, formats, nightly, force, dry_run, rel=None, only=No
     for rp in old:
         r = records.get(rp)
         if r is not None and r.get("key") != rel.key:      # not replaced in place above
+            ver = r.get("archive_as") or r.get("version") or "old"
             if r.get("unpacked"):
-                _files.archive_or_delete(emu_dir / r["unpacked"], r.get("version") or "old", prune)
-            _files.archive_or_delete(emu_dir / rp, r.get("version") or "old", prune, r.get("sha256"))
+                _files.archive_or_delete(emu_dir / r["unpacked"], ver, prune)
+            _files.archive_or_delete(emu_dir / rp, ver, prune, r.get("sha256"))
             del records[rp]
     write_state()
     print(f"  Done: {rel.version} ({len(wanted)} file(s))")

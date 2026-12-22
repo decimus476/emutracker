@@ -237,6 +237,10 @@ each version, done and planned. Read it before starting work, and tick items off
   background (`Worker.measure`) at start, per entry after changes, after **Trim now**.
   `prune_archive(arch, keep, dry_run)` returns what it removes; `trim_archives` applies it to
   every `_archive` folder (`--trim`, Settings **Trim now**).
+  The limit counts the names before `__` as versions, so all files of one old build must share
+  one: `process._name_old_builds` settles it before anything is archived (a time added when
+  `_archive` has another build of that name) and notes it in the records (`archive_as`), so a
+  paused run goes on with it.
 - **Project status**: `QUIET nY+` badge when the newest release date is over `T.INACTIVE_DAYS`;
   `ARCHIVED` from `T.project_archived` (GitHub / Forgejo / GitLab API), checked at most weekly per
   entry and cached in `<cache>/projects.json`.

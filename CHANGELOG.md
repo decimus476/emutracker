@@ -6,6 +6,12 @@ desktop app shows them (the **New version** notice, Settings > About > **Release
 New changes go under "Unreleased"; `packaging/release.sh` turns that heading into the version
 and date.
 
+## Unreleased
+
+- Old versions: when a project publishes two builds under one name on the same day (FinalBurn
+  Neo's "latest", for one), the build before is kept whole. With a low **Keep old versions**
+  limit, some of its files were deleted from `_archive`.
+
 ## 1.12.0 (2026-12-22)
 
 - The list: 8 emulators, 10 launchers and 13 tools added (among them Geartowns, Geardox,

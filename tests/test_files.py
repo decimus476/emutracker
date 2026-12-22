@@ -883,6 +883,60 @@ class PartOfAReleaseMissing(Runs):
             self.assertEqual(self.on_disk("Arm"), sorted([win2, arm2]))
 
 
+class SameNameBuilds(Runs):
+    """A rolling release built more than once a day: every build is "latest <that day>"."""
+    CFG = {"name": "Rolling", "source": "github", "repo": "o/r"}
+    FILES = {"Linux": ("emu-sdl1-x86_64.zip", "emu-sdl2-x86_64.zip"),
+             "Windows": ("emu-win-arm64.zip", "emu-win-x86_32.zip", "emu-win-x86_64.zip")}
+
+    def setUp(self):
+        super().setUp()
+        T.SETTINGS["keep_archived"] = 1
+        T.POLICY["mode"] = "archive"
+        self.failing = set()
+
+    def fake_download(self, asset, dest_dir, progress):
+        if asset.name in self.failing:
+            raise OSError("paused")
+        return super().fake_download(asset, dest_dir, progress)
+
+    def build(self, n):
+        """Build n: some of its files have the size they had in the build before."""
+        rel = T.Release("latest 2026-12-21", f"latest|{n}", [
+            T.Asset(name, "https://example.org/" + name, os_name, 1,
+                    sig=f"{n}{name}" + "x" * (n if "sdl2" in name or "arm64" in name else 0))
+            for os_name, names in self.FILES.items() for name in names])
+        return T.process(self.CFG, self.dir, T.ALL_OSES, T.LINUX_FORMATS, False, False, False, rel=rel)
+
+    def archived(self):
+        """{file: number of the build it's from} in the _archive folders."""
+        return {p.name.split("__")[1]: int(p.read_text()[0]) for p in self.dir.rglob("_archive/*__*")}
+
+    def test_the_whole_build_before_is_kept(self):
+        every = [n for names in self.FILES.values() for n in names]
+        for n in (1, 2, 3, 4):
+            self.assertEqual(self.build(n), "updated")
+            if n > 1:
+                self.assertEqual(self.archived(), dict.fromkeys(every, n - 1))
+
+    def test_paused_halfway(self):
+        every = [n for names in self.FILES.values() for n in names]
+        self.build(1)
+        self.build(2)
+        self.failing = {"emu-win-x86_64.zip", "emu-sdl1-x86_64.zip"}
+        self.assertEqual(self.build(3), "failed")
+        self.failing = set()
+        self.assertEqual(self.build(3), "updated")
+        self.assertEqual(self.archived(), dict.fromkeys(every, 2))
+        self.assertNotIn("archive_as", (self.dir / "Rolling" / "manifest.json").read_text())
+
+    def test_other_versions_keep_their_plain_name(self):
+        self.build(1)
+        self.build(2)
+        names = {p.name.split("__")[0] for p in self.dir.rglob("_archive/*__*")}
+        self.assertEqual(names, {"latest 2026-12-21"})
+
+
 class FixedLinks(Runs):
     """A fixed download link whose server doesn't answer the check."""
     CFG = {"name": "Fixed", "source": "static",
