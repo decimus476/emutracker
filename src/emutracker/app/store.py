@@ -33,7 +33,7 @@ class ReleaseStore:
                 r = v.get("rel")
                 rel = T.Release(r["version"], r["key"], [T.Asset(**a) for a in r["assets"]],
                                 notes=r.get("notes", ""), date=r.get("date", ""),
-                                url=r.get("url", "")) if r else None
+                                url=r.get("url", ""), partial=bool(r.get("partial"))) if r else None
                 # saved by a version without release notes / dates: check it again at start-up
                 fetched = v.get("fetched", 0) if not r or "notes" in r else 0
                 self.data[k] = {"rel": rel, "error": v.get("error", ""), "fetched": fetched}

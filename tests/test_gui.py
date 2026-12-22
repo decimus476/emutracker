@@ -394,6 +394,18 @@ class Gui(unittest.TestCase):
         w.store.put(card.entry.id, False, None, "No longer available: gone")      # not a failure
         self.assertIsNone(w.store.get(card.entry.id, False)["rel"])
 
+    def test_a_release_read_in_part_is_known_after_a_restart(self):
+        w = self.window()
+        entry = w.card("emulator:rpcs3").entry
+        arm = T.Asset("emu-linux-aarch64.AppImage", "https://example.org/a", "Linux", 5)
+        cfg = {"show_oses": ["Linux"], "cpu": ["x64"]}
+        with mock.patch.dict(T.SETTINGS):
+            for partial, names in ((True, set()), (False, {arm.name})):
+                w.store.put(entry.id, False, T.Release("1", "k", [arm], partial=partial), "")
+                rel = type(w.store)().get(entry.id, False)["rel"]      # read from disk again
+                self.assertEqual(rel.partial, partial)
+                self.assertEqual(G.wanted_names(rel, cfg), names)      # no ARM build in its place
+
     def test_pause_too_late_is_a_finished_download(self):
         w = self.window()
         entry = w.card("emulator:gearboy").entry

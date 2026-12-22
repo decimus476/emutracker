@@ -49,7 +49,7 @@ def resolve_prune(emu_name, old_version, new_version, existing):
 # --------------------------------------------------------------------------
 # Main logic
 # --------------------------------------------------------------------------
-def choose_files(assets, oses, formats):
+def choose_files(assets, oses, formats, partial=False):
     """Step 4 of process(): which files of a release are wanted, going by the OSes, Linux
     package types, extras and CPU types you chose. On its own so that --explain and the
     tests use exactly the rules a real run does.
@@ -58,6 +58,8 @@ def choose_files(assets, oses, formats):
     type, or one extras category). Then the CPU filter runs per slot. When a slot has no
     build for your CPU types (e.g. only a 32-bit Windows build), everything in it is taken
     rather than nothing - x86 runs on x64 Windows, x64 runs on Apple Silicon via Rosetta.
+    Not when partial (Release.partial: one of its repositories or tags couldn't be read):
+    the build for your CPU type may only be missing for now, so that slot waits.
 
     Returns (why, fallbacks, not_wanted):
       why:        {id(asset): ""} for a wanted file, else why it isn't ("macOS not chosen"...)
@@ -84,6 +86,11 @@ def choose_files(assets, oses, formats):
     fallbacks = []
     for (os_name, _), items in slots.items():
         ok = {id(a) for a in items if _classify.cpu_wanted(a)}
+        if not ok and partial:
+            for a in items:
+                why[id(a)] = (f"CPU type {_classify.detect_cpu(a.name)} not chosen, and part of the "
+                              f"release couldn't be read")
+            continue
         if not ok:
             ok = {id(a) for a in items}
             fallbacks.append((os_name, [a.name for a in items]))
@@ -178,7 +185,7 @@ def process(cfg, root, oses, formats, nightly, force, dry_run, rel=None, only=No
     if only is not None:                 # picked by hand: exactly these files
         keep_ids = {id(a) for a in rel.assets if a.name in only}
     else:                                # OS, Linux type, extras, CPU (see choose_files)
-        why, fallbacks, not_wanted = choose_files(rel.assets, oses, formats)
+        why, fallbacks, not_wanted = choose_files(rel.assets, oses, formats, rel.partial)
         if not_wanted:
             print("    (extra files not selected: "
                   + ", ".join(f"{n} in {_classify.EXTRA_DIRS[c]}" for c, n in not_wanted.items())

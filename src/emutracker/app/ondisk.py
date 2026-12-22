@@ -58,7 +58,8 @@ def wanted_names(rel, cfg, extras=False):
     plain = [a for a in rel.assets if not a.extra]
     with _CPU_LOCK:                        # choose_files reads the CPU types from T.SETTINGS
         T.SETTINGS["cpu"] = list(cfg.get("cpu") or T.CPU_TYPES)
-        why, _, _ = T.choose_files(plain, oses, list(cfg.get("formats") or T.LINUX_FORMATS))
+        why, _, _ = T.choose_files(plain, oses, list(cfg.get("formats") or T.LINUX_FORMATS),
+                                    rel.partial)
     names = {a.name for a in plain if not why.get(id(a))}
     if extras:
         names |= {a.name for a in rel.assets if a.extra and (a.os in oses or a.os == "Other")}

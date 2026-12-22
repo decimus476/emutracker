@@ -866,6 +866,22 @@ class PartOfAReleaseMissing(Runs):
         self.run_once(self.CFG)
         self.assertEqual(self.on_disk("Many"), self.names("2", "2", "2"))
 
+    def test_no_build_for_another_cpu_instead(self):
+        with mock.patch.dict(T.SETTINGS, {"cpu": ["x64"]}):
+            win, x64, _ = (f.format("1") for f in self.FILES.values())
+            self.run_once(self.CFG)
+            self.assertEqual(self.on_disk("Many"), sorted([win, x64]))
+            self.version, self.down = "2", {"o/x64"}
+            self.run_once(self.CFG)                        # the ARM build isn't taken instead
+            win2, x64_2, arm2 = (f.format("2") for f in self.FILES.values())
+            self.assertEqual(self.on_disk("Many"), sorted([win2, x64]))
+            self.down = set()
+            self.run_once(self.CFG)
+            self.assertEqual(self.on_disk("Many"), sorted([win2, x64_2]))
+            # a project that really has no x64 build: its ARM build is still taken
+            self.run_once(dict(self.CFG, name="Arm", repos=["o/win", "o/arm64"]))
+            self.assertEqual(self.on_disk("Arm"), sorted([win2, arm2]))
+
 
 class FixedLinks(Runs):
     """A fixed download link whose server doesn't answer the check."""

@@ -92,7 +92,7 @@ def explain(cfg, nightly, oses, formats):
         print("  This source has nothing configured for that channel.")
         return
     print(f"  Latest: {rel.version}")
-    why, fallbacks, _ = _process.choose_files(rel.assets, oses, formats)
+    why, fallbacks, _ = _process.choose_files(rel.assets, oses, formats, rel.partial)
     best = _thispc.best_for_this_pc(rel)
     for a in rel.assets:
         os_note = a.os

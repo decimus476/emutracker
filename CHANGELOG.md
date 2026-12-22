@@ -12,7 +12,8 @@ and date.
   VirtualC64, XM8M, Eglantine, OpenEmux, Exodium, FS-UAE Launcher, Redumper GUI, XboxKit and
   ps3dec). New systems: Nintendo Switch 2, FM Towns and PC-8801.
 - RPCS3: when one of its download pages can't be reached, the files you have from it stay
-  (the command line could archive or delete them).
+  (the command line could archive or delete them), and no build for another CPU type is
+  downloaded in their place.
 - Importing settings updates the Follow tab too, so its next Save no longer brings the old
   choices back. Nor does it undo a channel you changed on a card meanwhile.
 - Update never fetches a build for another CPU type: a release without one for yours (x86-64, say)
