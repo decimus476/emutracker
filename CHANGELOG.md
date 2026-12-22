@@ -6,7 +6,7 @@ desktop app shows them (the **New version** notice, Settings > About > **Release
 New changes go under "Unreleased"; `packaging/release.sh` turns that heading into the version
 and date.
 
-## Unreleased
+## 1.12.1 (2026-12-22)
 
 - Old versions: when a project publishes two builds under one name on the same day (FinalBurn
   Neo's "latest", for one), the build before is kept whole. With a low **Keep old versions**

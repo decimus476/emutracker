@@ -9,4 +9,4 @@ official release pages and archives old versions (the download files; it install
 
 Start them with emutracker.py / emutracker_gui.py in the project folder."""
 
-__version__ = "1.12.0"        # the one place the version is set (packaging/release.sh changes it)
+__version__ = "1.12.1"        # the one place the version is set (packaging/release.sh changes it)
