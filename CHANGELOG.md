@@ -6,7 +6,7 @@ desktop app shows them (the **New version** notice, Settings > About > **Release
 New changes go under "Unreleased"; `packaging/release.sh` turns that heading into the version
 and date.
 
-## Unreleased
+## 1.12.0 (2026-12-22)
 
 - The list: 8 emulators, 10 launchers and 13 tools added (among them Geartowns, Geardox,
   VirtualC64, XM8M, Eglantine, OpenEmux, Exodium, FS-UAE Launcher, Redumper GUI, XboxKit and
